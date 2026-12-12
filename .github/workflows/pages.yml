@@ -1,4 +1,4 @@
-name: Deploy AB Dual Track
+name: Deploy AB Dual Track and Pro 2.1
 on:
   push:
     branches: [main]
@@ -32,6 +32,14 @@ jobs:
           cp "$RUNNER_TEMP/abdeps/node_modules/@ffmpeg/ffmpeg/package.json" site/vendor/ffmpeg/
           cp "$RUNNER_TEMP/abdeps/node_modules/@ffmpeg/core/package.json" site/vendor/core/
           python -c 'import pathlib,json; p=pathlib.Path("site"); (p/"assets.json").write_text(json.dumps(["./"+x.relative_to(p).as_posix() for x in p.rglob("*") if x.is_file() and not x.name.endswith((".map",".ts"))]))'
+          mkdir -p site/pro
+          cp pro.html site/pro/index.html
+          cp large.html large-engine.js site/pro/
+          cp pro-sw.js site/pro/sw.js
+          cp pro-manifest.webmanifest site/pro/manifest.webmanifest
+          cp icon.png icon192.png site/pro/
+          cp -R site/vendor site/pro/vendor
+          python -c 'import pathlib,json; p=pathlib.Path("site/pro"); (p/"assets.json").write_text(json.dumps(["./"+x.relative_to(p).as_posix() for x in p.rglob("*") if x.is_file() and not x.name.endswith((".map",".ts"))]))'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
