@@ -1,0 +1,1 @@
+{"id": "./", "name": "AB 双轨视频", "short_name": "AB双轨", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#101827", "theme_color": "#142039", "lang": "zh-CN", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "icon192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"}]}
