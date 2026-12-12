@@ -1,4 +1,4 @@
-const CACHE='ab-dual-v1';
+const CACHE='ab-dual-v1.1';
 self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);const list=await fetch('./assets.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('assets missing');return r.json()});await c.addAll(['./','./assets.json',...list]);await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('ab-dual-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{if(event.request.method!=='GET'||new URL(event.request.url).origin!==self.location.origin)return;event.respondWith((async()=>{const c=await caches.open(CACHE);const hit=await c.match(event.request);if(hit)return hit;try{return await fetch(event.request);}catch(e){if(event.request.mode==='navigate'){const home=await c.match('./');if(home)return home;}throw e;}})());});
