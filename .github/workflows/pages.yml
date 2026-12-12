@@ -1,0 +1,39 @@
+name: Deploy AB Dual Track
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/configure-pages@v5
+      - name: Prepare static app and FFmpeg
+        run: |
+          npm install --prefix "$RUNNER_TEMP/abdeps" --no-save @ffmpeg/ffmpeg@0.12.15 @ffmpeg/core@0.12.10
+          mkdir -p site/vendor/ffmpeg site/vendor/core
+          cp index.html manifest.webmanifest sw.js icon.png icon192.png site/
+          cp -R "$RUNNER_TEMP/abdeps/node_modules/@ffmpeg/ffmpeg/dist/esm/." site/vendor/ffmpeg/
+          cp -R "$RUNNER_TEMP/abdeps/node_modules/@ffmpeg/core/dist/esm/." site/vendor/core/
+          cp "$RUNNER_TEMP/abdeps/node_modules/@ffmpeg/ffmpeg/package.json" site/vendor/ffmpeg/
+          cp "$RUNNER_TEMP/abdeps/node_modules/@ffmpeg/core/package.json" site/vendor/core/
+          python -c 'import pathlib,json; p=pathlib.Path("site"); (p/"assets.json").write_text(json.dumps(["./"+x.relative_to(p).as_posix() for x in p.rglob("*") if x.is_file() and not x.name.endswith((".map",".ts"))]))'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
