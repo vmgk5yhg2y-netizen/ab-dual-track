@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101419"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
-<title>AB 视频编辑器 V2.8.42</title>
+<title>AB 视频编辑器 V2.8.44</title>
 <style>
 :root{color-scheme:dark;--accent:#81efcd;--ink:#eef3f8;--soft:#b1bfcf;--line:#343f4d}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:#101419;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
@@ -42,8 +42,20 @@ video,canvas{display:block;width:100%;max-height:42vh;object-fit:contain;backgro
 #finalDigest{display:block;font-size:13px;line-height:1.6;color:var(--accent);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;margin-top:6px}
 #hashDetails[open]>summary:after{content:'−'}
 .flash{color:#ffd398;font-size:14px}#frameInfo{text-align:center}
+.pct{display:flex;align-items:center;gap:4px;color:var(--accent);flex-shrink:0}
+.pct input[type=number]{width:86px;appearance:textfield;font-variant-numeric:tabular-nums;padding:6px}
+.pct input::-webkit-inner-spin-button,.pct input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.fine{display:grid;align-items:center;grid-template-columns:44px 1fr 44px;gap:10px;margin-top:4px}
+.fine button{padding:0;font-size:22px;color:var(--accent)}
+.fine input{min-height:44px}
+#playRow{display:grid;grid-template-columns:minmax(94px,1.2fr) minmax(72px,1fr) auto;align-items:center;gap:6px}
+#playRow button{font-size:14px;padding:6px 2px}
+#playClock{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#playNotice{display:block;text-align:center;font-size:13px}
+#playError{color:#ffba94;display:block}#playError:empty{display:none}
+@media(max-width:350px){#playRow{grid-template-columns:1fr 1fr}#playClock{grid-column:1/-1;text-align:center}}
 </style></head><body>
-<main><header><h1><i class="logo" aria-hidden="true"></i>AB 视频编辑器</h1><small>V2.8.42</small></header>
+<main><header><h1><i class="logo" aria-hidden="true"></i>AB 视频编辑器</h1><small>V2.8.44</small></header>
 <section class="stack"><h2><label for="a" style="font:inherit;color:inherit">A · 主视频</label></h2><input id="a" type="file" accept="video/*,.mp4,.mov"><small id="ainfo"></small></section>
 <section id="bPanel" class="stack">
 <div class="bar"><h2>B · RGB 彩色雪花</h2><button id="removeB" hidden>移除</button></div>
@@ -51,11 +63,14 @@ video,canvas{display:block;width:100%;max-height:42vh;object-fit:contain;backgro
 <progress id="bProgress" max="1" value="0" hidden></progress><button id="stopB" hidden>停止生成</button>
 <small id="bStatus" role="status"></small>
 <div id="bOutput" class="stack" hidden>
-<small class="flash">AB 混合帧与纯雪花帧交替，快速闪动。建议逐帧查看。</small>
+<small class="flash">彩色雪花可能快速闪动。</small>
 <video id="rgbPlayer" controls muted playsinline preload="metadata"></video>
 <a class="save" id="bDownload" download>下载 B 视频</a>
-<div class="row"><label for="compareAlpha">混合帧中 B 占比</label><output id="compareAlphaValue">2.00%</output></div>
-<input id="compareAlpha" type="range" min="0" max="10" step="0.01" value="2">
+<div class="row"><label for="compareAlpha">奇数帧 · 混合帧中 B 占比</label><div class="pct"><input type="number" id="oddNumber" aria-label="混合帧中 B 占比百分比" min="0" max="10" step="0.01" value="2.00" inputmode="decimal">%</div></div>
+<div class="fine"><button id="oddLess" aria-label="混合帧 B 占比减 0.01%">−</button><input id="compareAlpha" type="range" min="0" max="10" step="0.01" value="2"><button id="oddMore" aria-label="混合帧 B 占比加 0.01%">+</button></div>
+<div class="row"><label for="bTransparency">偶数帧 · 纯 B 帧透明度</label><div class="pct"><input type="number" id="bTransNumber" aria-label="纯 B 帧透明度百分比" min="0" max="100" step="0.01" value="0.00" inputmode="decimal">%</div></div>
+<div class="fine"><button id="evenLess" aria-label="纯 B 帧透明度减 0.01%">−</button><input id="bTransparency" type="range" min="0" max="100" step="0.01" value="0"><button id="evenMore" aria-label="纯 B 帧透明度加 0.01%">+</button></div>
+<div class="row"><small>偶数帧画面</small><output id="evenMix" for="bTransparency bTransNumber">A 0.00% + B 100.00%</output></div>
 </div></section>
 <section id="snow" class="stack">
 <div class="row"><h2>RGB 雪花像素融合</h2><input type="checkbox" id="noiseOn" role="switch" aria-label="雪花像素融合"></div>
@@ -72,6 +87,9 @@ video,canvas{display:block;width:100%;max-height:42vh;object-fit:contain;backgro
 </div></section>
 <section id="previewPanel" class="stack" hidden><div class="bar"><h2>融合预览</h2><button id="compareBase">查看底图</button></div>
 <canvas id="preview" width="640" height="360"></canvas>
+<small class="flash" id="playNotice" hidden>画面可能快速闪动，光敏感者请用逐帧预览。</small>
+<div id="playRow"><button id="playPreview" class="primary">播放预览</button><button id="rewindPreview">回到开头</button><small id="playClock">00:00 / 00:00</small></div>
+<small id="playError" role="status"></small>
 <div class="bar"><button id="previewPrev">上一帧</button><small id="frameInfo"></small><button id="previewBtn">下一帧</button></div>
 <div id="liveMix"><div class="row"><label for="liveStrength">雪花占比</label><output id="liveValue"></output></div><input id="liveStrength" type="range" min="1" max="90" value="20"></div></section>
 <details><summary>画面与声音</summary><div class="stack">
@@ -90,9 +108,9 @@ video,canvas{display:block;width:100%;max-height:42vh;object-fit:contain;backgro
 <label>帧率<select id="fps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label></div>
 <select id="quality" aria-label="画质"><option value="fast">极速</option><option value="normal">均衡</option><option value="high">高清</option><option value="master">高保真</option></select>
 <button class="primary" id="export" disabled>导出 MP4</button><progress id="progress" max="1" value="0" hidden></progress><button id="cancel" hidden>停止</button><small id="status" role="status"></small></section>
-<section id="result" class="stack" hidden><small id="flashWarning" class="flash" hidden>成片含快速闪动画面</small><video id="output" playsinline controls preload="metadata"></video><small id="resultInfo"></small>
-<details id="hashDetails" hidden><summary>AB 成片 SHA-256</summary><code id="finalDigest"></code></details><button id="share">保存到相册 / 分享</button><div class="grid"><a class="save" id="download" download="AB_V2842.mp4">下载 MP4</a><button id="clear">清除结果</button></div></section>
-</main><video id="av" class="source" playsinline muted preload="auto"></video>
+<section id="result" class="stack" hidden><small id="flashWarning" class="flash" hidden>成片可能快速闪动</small><video id="output" playsinline controls preload="metadata"></video><small id="resultInfo"></small>
+<details id="hashDetails" hidden><summary>AB 成片 SHA-256</summary><code id="finalDigest"></code></details><button id="share">保存到相册 / 分享</button><div class="grid"><a class="save" id="download" download="AB_V2844.mp4">下载 MP4</a><button id="clear">清除结果</button></div></section>
+</main><audio id="previewDub" preload="auto" hidden></audio><video id="av" class="source" playsinline muted preload="auto"></video>
 
 <script type="module">
 /*! Mediabunny 1.66.7 by Vanilagy · https://www.npmjs.com/package/mediabunny/v/1.66.7 · MPL-2.0
@@ -525,16 +543,17 @@ let busy=false,aborted=false,engine=null,recordStop=null,au='',bu='',af=null,bf=
 const size=n=>(n/MiB).toFixed(1)+' MiB',status=s=>$('status').textContent=s,log=s=>console.debug(s);
 function controls(){
  for(const el of document.querySelectorAll('main input, main button, main select'))el.disabled=busy;
- for(const id of ['export','previewPrev','previewBtn','snowHere','snowMiddle','noiseJump'])$(id).disabled=busy||!af;
+ for(const id of ['export','playPreview','rewindPreview','previewPrev','previewBtn','snowHere','snowMiddle','noiseJump'])$(id).disabled=busy||!af;
+ $('playNotice').hidden=!bData&&!$('noiseOn').checked;
  $('previewPanel').hidden=!af;$('compareBase').hidden=false;
  $('bOutput').hidden=$('removeB').hidden=$('fullOptions').hidden=!bf;
  $('gen').textContent=bf?'重新生成雪花':'生成雪花视频';
  $('progress').hidden=$('cancel').hidden=!busy||!$('bProgress').hidden;
  $('stopB').disabled=$('cancel').disabled=false;
 }
-function stopPreview(){A.pause();$('rgbPlayer').pause();$('output').pause();}
+function stopPreview(){pauseLive();$('rgbPlayer').pause();$('output').pause();}
 async function setA(f){
- const turn=++loadA;clearResult();compareBase=false;stopPreview();af=null;controls();status('');$('ainfo').textContent='';
+ $('playError').textContent='';finishedLive=false;const turn=++loadA;clearResult();compareBase=false;stopPreview();af=null;controls();status('');$('ainfo').textContent='';
  if(au)URL.revokeObjectURL(au);au='';A.removeAttribute('src');A.load();
  try{
   if(!f)return;
@@ -548,7 +567,10 @@ async function setA(f){
  finally{if(turn===loadA)refreshSnow();}
 }
 function clip(){if(!af||!(A.duration>0))throw Error('请选择主视频');return {d:A.duration,start:0,end:A.duration}}
-function compareFrameAt(t){return Math.max(0,Math.round(t*Number($('fps').value)))}
+function compareFrameAt(t){
+ const fps=Number($('fps').value),total=af?Math.max(1,Math.round(A.duration*fps)):1;
+ return clamp(live?Math.floor(t*fps+1e-5):Math.round(t*fps),0,total-1);
+}
 function analyzeGrade(){
  try{sampleCtx.drawImage(A,0,0,64,64);gradeParams=deriveGrade(sampleCtx.getImageData(0,0,64,64).data)}
  catch{gradeParams={brightness:1,contrast:1,saturation:1}}
@@ -572,7 +594,40 @@ const even=x=>Math.max(2,Math.floor(x/2)*2);
 function resolutionSize(w,h,choice){if(choice==='original'||!w||!h)return {w:even(w),h:even(h)};const short=Number(choice),long=Math.round(short*16/9),maxW=w>=h?long:short,maxH=w>=h?short:long,k=Math.min(maxW/w,maxH/h);return {w:even(w*k+1e-7),h:even(h*k+1e-7)};}
 function outputSize(){return resolutionSize(A.videoWidth,A.videoHeight,$('resolution').value);}
 function resize(){if(af||A.videoWidth){const {w,h}=outputSize();if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;}}
-$('compareAlpha').oninput=()=>{$('compareAlphaValue').textContent=Number($('compareAlpha').value).toFixed(2)+'%';draw();};
+function previewWeight(parity){
+ if(!af||busy||!bData)return;
+ compareBase=false;
+ if(live){painted=-1;return}
+ const total=Math.max(1,Math.round(A.duration*Number($('fps').value)));
+ const n=clamp(compareFrameAt(A.currentTime),0,total-1);
+ if(total>1&&n%2!==parity)return showFrame(n+1<total?n+1:n-1);
+ if(!A.seeking)draw(n);
+}
+function bindPercent(rangeId,fieldId,prefix,parity,max){
+ const bar=$(rangeId),field=$(fieldId);
+ function sync(typing=false){
+  const t=Number(bar.value);
+  if(!typing)field.value=t.toFixed(2);
+  if(parity)$('evenMix').textContent='A '+t.toFixed(2)+'% + B '+(100-t).toFixed(2)+'%';
+  bar.setAttribute('aria-valuetext',t.toFixed(2)+'%');
+  previewWeight(parity);
+ }
+ function setUnits(units,typing=false){
+  bar.value=(clamp(units,0,max*100)/100).toFixed(2);
+  sync(typing);
+ }
+ bar.oninput=()=>sync();
+ field.oninput=()=>{
+  if(field.value===''||!Number.isFinite(Number(field.value)))return;
+  setUnits(Math.round(Number(field.value)*100),true);
+ };
+ field.onblur=()=>{field.value=Number(bar.value).toFixed(2)};
+ field.onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+ $(prefix+'Less').onclick=()=>setUnits(Math.round(Number(bar.value)*100)-1);
+ $(prefix+'More').onclick=()=>setUnits(Math.round(Number(bar.value)*100)+1);
+}
+bindPercent('compareAlpha','oddNumber','odd',0,10);
+bindPercent('bTransparency','bTransNumber','even',1,100);
 $('volume').oninput=()=>$('volumeValue').textContent=$('volume').value+'%';
 function drawCaption(c,w,h,text){if(!text)return;const font=Math.max(14,Math.round(h*.05));c.font=`600 ${font}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';const bh=font*1.7, y=h-bh-Math.round(h*.035);c.fillStyle='rgba(0,0,0,.65)';c.fillRect(w*.04,y,w*.92,bh);c.fillStyle='#fff';c.fillText(text,w/2,y+bh/2,w*.87);}
 let gradeParams={brightness:1,contrast:1,saturation:1};
@@ -744,19 +799,21 @@ $('gen').onclick=async()=>{
 };
 $('stopB').onclick=()=>$('cancel').click();
 $('removeB').onclick=()=>{clearB();refreshSnow()};
-// n is zero-based. Output frames 1,3,5... mix A and B. Frames 2,4,6... use B alone.
-function pureB(n){return !!bData && n%2===1}
+// n is zero-based. Output frames 1,3,5... mix A and B. Frames 2,4,6... fade B over A independently.
+function evenSlot(n){return !!bData && n%2===1}
+function evenWeight(){return (100-clamp(Number($('bTransparency').value),0,100))/100}
+function pureB(n){return evenSlot(n)&&evenWeight()===1}
 function mixWeight(){return clamp(Number($('compareAlpha').value),0,10)/100}
 function bFrame(c,w,h,n){
  if(!bData)return;
- const only=pureB(n),alpha=only?1:mixWeight();
+ const alpha=evenSlot(n)?evenWeight():mixWeight();
  if(!alpha)return;
  const {w:bw,h:bh,tiles,seconds}=bData,frames=seconds*30;
  const k=Math.min(frames-1,Math.floor(n*frames/(A.duration*Number($('fps').value)))),j=k%509;
  const x=k*193%509,y=(j*j*71+j*337+Math.floor(k/509))%503;
  const cover=$('fullFit').value==='cover',s=(cover?Math.max:Math.min)(w/bw,h/bh),dw=bw*s,dh=bh*s;
  c.save();c.globalAlpha=alpha;c.imageSmoothingEnabled=false;
- if(only){c.fillStyle='#000';c.fillRect(0,0,w,h)}
+ if(alpha===1){c.fillStyle='#000';c.fillRect(0,0,w,h)}
  else if(!cover){
   c.fillStyle='#000';
   if(dw<w){c.fillRect(0,0,(w-dw)/2,h);c.fillRect((w+dw)/2,0,(w-dw)/2,h)}
@@ -787,20 +844,111 @@ function draw(n){
  const {width:w,height:h}=canvas,only=!compareBase&&pureB(n);
  if(!only)paintSource(ctx,A,w,h,framing(w,h,compareBase?'keep':$('framing').value),false);
  if(!compareBase)bFrame(ctx,w,h,n);
- if(!compareBase&&!only){
+ if(!compareBase&&!evenSlot(n)){
   applyGrade(w,h);let fx=null;try{fx=noiseSettings()}catch{}
   if(fx&&n>=fx.first&&n<=fx.last)snowDraw(ctx,w,h,n-fx.first,fx.grid,fx.mix);
   drawCaption(ctx,w,h,$('caption').value.trim());
  }
  $('compareBase').textContent=compareBase?'返回融合':'查看底图';$('compareBase').setAttribute('aria-pressed',String(compareBase));
- const kind=compareBase?'底图 A':only?'纯 B':bData&&mixWeight()>0?'AB 混合':'A';
+ const kind=compareBase?'底图 A':only?'纯 B':evenSlot(n)?(evenWeight()?'B '+(evenWeight()*100).toFixed(2)+'%':'A'):bData&&mixWeight()>0?'AB 混合':'A';
  $('frameInfo').textContent='第 '+(n+1)+' 帧 · '+kind;
+ painted=n;
+ const pos=finishedLive?A.duration:n/Number($('fps').value);
+ const label=timeLabel(pos)+' / '+timeLabel(A.duration);
+ if($('playClock').textContent!==label)$('playClock').textContent=label;
 }
+let previewTurn=0,live=false,finishedLive=false,painted=-1,playRAF=0,playToken=0;
+const dub=$('previewDub');
+let dubURL='',dubFile=null;
+function timeLabel(seconds){
+ const t=Math.max(0,Math.floor(seconds));
+ return [Math.floor(t/60),t%60].map(x=>String(x).padStart(2,'0')).join(':');
+}
+function pauseLive(){
+ live=false;playToken++;previewTurn++;
+ if(playRAF)cancelAnimationFrame(playRAF);
+ playRAF=0;
+ A.pause();dub.pause();
+ $('playPreview').textContent=finishedLive?'重新播放':'播放预览';
+}
+function prepareDub(){
+ const f=$('voice').files[0]||null;
+ if(dubFile===f)return;
+ dub.pause();dub.removeAttribute('src');
+ if(dubURL)URL.revokeObjectURL(dubURL);
+ dubFile=f;dubURL=f?URL.createObjectURL(f):'';
+ if(f)dub.src=dubURL;
+ dub.load();
+}
+function liveSound(){
+ const t=A.currentTime,fade=Math.min(Number($('fade').value),A.duration/2);
+ const gain=fade?clamp(Math.min(t,A.duration-t)/fade,0,1):1;
+ const level=clamp(gain*Number($('volume').value)/100,0,1);
+ const silent=$('sound').value==='mute'||Number($('volume').value)===0;
+ A.muted=silent||!!dubFile;dub.muted=silent;
+ const target=dubFile?dub:A;
+ if(Math.abs(target.volume-level)>.001)target.volume=level;
+}
+function finishLive(){
+ if(!live)return;
+ finishedLive=true;pauseLive();draw(compareFrameAt(A.duration));
+}
+function playTick(){
+ playRAF=0;
+ if(!live||!af||busy)return;
+ if(A.ended){finishLive();return}
+ if(!A.seeking&&A.readyState>=2){
+  const n=compareFrameAt(A.currentTime);
+  if(n!==painted)draw(n);
+  liveSound();
+  if(dubFile&&!dub.paused&&dub.readyState>=2&&!dub.seeking&&Math.abs(dub.currentTime-A.currentTime)>.16)
+   dub.currentTime=Math.min(A.currentTime,dub.duration);
+ }
+ playRAF=requestAnimationFrame(playTick);
+}
+async function startLive(){
+ if(!af||busy||live)return;
+ const token=++playToken;previewTurn++;
+ $('playError').textContent='';
+ $('output').pause();$('rgbPlayer').pause();
+ if(finishedLive||A.ended||A.currentTime>=A.duration)A.currentTime=0;
+ finishedLive=false;live=true;painted=-1;
+ $('playPreview').textContent='暂停';
+ try{
+  prepareDub();liveSound();
+  if(dubFile){
+   dub.currentTime=A.currentTime;
+   if(!Number.isFinite(dub.duration)||A.currentTime<dub.duration){
+    dub.play().catch(()=>{if(live&&token===playToken)$('playError').textContent='配音无法预览'});
+   }
+  }
+  await A.play();
+  if(!live||token!==playToken)return;
+  playTick();
+ }catch(e){
+  if(token!==playToken)return;
+  pauseLive();$('playError').textContent='无法播放预览，请重试或更换主视频。';
+ }
+}
+$('playPreview').onclick=()=>{
+ if(!live)return startLive();
+ const n=painted>=0?painted:compareFrameAt(A.currentTime);
+ return showFrame(n);
+};
+$('rewindPreview').onclick=()=>showFrame(0);
+$('voice').onchange=()=>{pauseLive();prepareDub()};
+$('sound').onchange=()=>{if(live)liveSound()};
+$('output').onplay=$('rgbPlayer').onplay=()=>{if(live)pauseLive()};
+A.onended=finishLive;
+A.onpause=()=>{if(live&&A.paused){if(A.ended)finishLive();else pauseLive()}};
+if(document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden&&live)pauseLive()});
+
 async function showFrame(n){
  if(!af||busy)return;
+ pauseLive();finishedLive=false;
  try{
   const fps=Number($('fps').value),total=Math.max(1,Math.round(A.duration*fps));
-  n=((n%total)+total)%total;await seek(A,n/fps);draw(n);
+  const turn=++previewTurn,source=af; n=((n%total)+total)%total;await seek(A,n/fps);if(turn===previewTurn&&source===af)draw(n);
  }catch(e){status(e.message)}
 }
 $('a').onchange=()=>setA($('a').files[0]);
@@ -895,7 +1043,7 @@ async function fastExport(){
     const only=pureB(n);
     try{alive();if(!only)paintSource(g,sample,w,h,rect,true)}finally{sample.close()}
     bFrame(g,w,h,n);
-    if(!only){
+    if(!evenSlot(n)){
      if(fx&&n>=fx.first&&n<=fx.last)snowDraw(g,w,h,n-fx.first,fx.grid,fx.mix);
      if(title)drawCaption(g,w,h,title);
     }
@@ -944,10 +1092,20 @@ async function softwareExport(){
  if(bData){
   const bi=await raw('b.rgb',bData.data.slice(),832);
   filters.push(bFilter(bi,w,h,fps,d,count));
-  if(preserveB)filters.push('[b]split=2[primary][untouched]');
-  // A disabled blend passes through the first input, so make B the first input.
-  const weight=mixWeight().toFixed(4);
-  filters.push(`[${preserveB?'primary':'b'}][a]blend=all_mode=normal:all_opacity=${weight}:enable='not(mod(n,2))':shortest=1[ab]`);base='ab';
+  const odd=mixWeight(),even=evenWeight();
+  // A disabled blend passes through the first input. Skip unnecessary passes at both endpoints.
+  if(even===1){
+   filters.push(`[b][a]blend=all_mode=normal:all_opacity=${odd.toFixed(4)}:enable='not(mod(n,2))':shortest=1[ab]`);
+  }else if(odd===even){
+   filters.push(`[b][a]blend=all_mode=normal:all_opacity=${odd.toFixed(4)}:shortest=1[ab]`);
+  }else{
+   const both=odd>0&&even>0;
+   if(both)filters.push('[b]split=2[bOdd][bEven]');
+   if(odd>0)filters.push(`[a][${both?'bOdd':'b'}]blend=all_mode=normal:all_opacity=${(1-odd).toFixed(4)}:enable='not(mod(n,2))':shortest=1[${both?'oddMix':'ab'}]`);
+   if(even>0)filters.push(`[${both?'oddMix':'a'}][${both?'bEven':'b'}]blend=all_mode=normal:all_opacity=${(1-even).toFixed(4)}:enable='mod(n,2)':shortest=1[ab]`);
+  }
+  base='ab';
+  if(preserveB){filters.push('[ab]split=2[primary][untouched]');base='primary'}
  }
  if(gf){filters.push(`[${base}]${gf},format=yuv420p[graded]`);base='graded'}
  if(fx){
@@ -965,7 +1123,7 @@ async function softwareExport(){
   filters.push(`[${base}][${ci}:v]overlay=0:0:eof_action=repeat:repeatlast=1[sub]`);base='sub';
  }
  if(preserveB){
-  // Prevent grading, optional noise and captions from contaminating B-only frames.
+  // Prevent grading, optional noise and captions from affecting the even frames.
   filters.push(`[${base}][untouched]blend=all_mode=normal:all_opacity=0:enable='mod(n,2)':shortest=1[sequence]`);
   base='sequence';
  }
@@ -1051,7 +1209,7 @@ let lastMerged='';
 function priorExport(){try{return localStorage.getItem(exportKey)}catch{return null}}
 async function finishExport(encoded,merged){
  assertActive();
- if(!merged)return {file:new File([encoded],'A_V2842.mp4',{type:'video/mp4'}),sha:''};
+ if(!merged)return {file:new File([encoded],'A_V2844.mp4',{type:'video/mp4'}),sha:''};
  status('正在封装 AB 成片…');$('progress').value=.96;
  for(let attempt=0;attempt<3;attempt++){
   const finalMP4=new Blob([encoded,exportInstance()],{type:'video/mp4'});
@@ -1059,7 +1217,7 @@ async function finishExport(encoded,merged){
   assertActive();
   if(sha===lastMerged||sha===priorExport())continue;
   // File name is external to the MP4. Never embed the final hash in its own input.
-  const file=new File([finalMP4],'AB_2842_'+sha.slice(0,12)+'.mp4',{type:'video/mp4'});
+  const file=new File([finalMP4],'AB_2844_'+sha.slice(0,12)+'.mp4',{type:'video/mp4'});
   return {file,sha};
  }
  throw Error('未能生成新的成片标识，请重新导出');
@@ -1084,10 +1242,11 @@ function clearResult(){
 }
 $('export').onclick=async()=>{
  if(busy||!af)return;
+ pauseLive();
  compareBase=false;draw();clearResult();beginAdvanced();const start=performance.now();
  try{
   noiseSettings();status('导出中…');
-  const merged=!!bData&&(mixWeight()>0||Math.round(A.duration*Number($('fps').value))>=2);
+  const merged=!!bData&&(mixWeight()>0||(evenWeight()>0&&Math.round(A.duration*Number($('fps').value))>=2));
   let encoded;
   const originalAudio=$('sound').value==='mute'||(!$('voice').files[0]&&+$('volume').value===100&&+$('fade').value===0);
   if($('quality').value==='fast'&&window.VideoDecoder&&window.VideoEncoder&&originalAudio&&$('grade').value==='off'){
