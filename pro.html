@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101419"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
-<title>AB 视频编辑器 V2.8.40</title>
+<title>AB 视频编辑器 V2.8.42</title>
 <style>
 :root{color-scheme:dark;--accent:#81efcd;--ink:#eef3f8;--soft:#b1bfcf;--line:#343f4d}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:#101419;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
@@ -37,19 +37,24 @@ video,canvas{display:block;width:100%;max-height:42vh;object-fit:contain;backgro
 #rgbPlayer{max-height:25vh}.source{position:fixed;bottom:0;left:0;pointer-events:none;opacity:.01;width:1px;height:1px}
 #export{height:50px;font-size:17px}#status:empty,#bStatus:empty,#noiseInfo:empty,#ainfo:empty,[hidden]{display:none!important}
 @media(max-width:360px){main{padding:10px}section,details{padding:11px}.trio button,#gen{font-size:13px}}
+#hashDetails{margin:8px 0 0;padding:8px 10px;background:#121a22;border-radius:10px}
+#hashDetails summary{font-size:14px;font-weight:500;color:var(--soft)}
+#finalDigest{display:block;font-size:13px;line-height:1.6;color:var(--accent);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all;margin-top:6px}
+#hashDetails[open]>summary:after{content:'−'}
+.flash{color:#ffd398;font-size:14px}#frameInfo{text-align:center}
 </style></head><body>
-<main><header><h1><i class="logo" aria-hidden="true"></i>AB 视频编辑器</h1><small>V2.8.40</small></header>
-<section class="stack"><h2><label for="a" style="font:inherit;color:inherit">A · 主视频</label></h2><input id="a" type="file" accept="video/*,.mp4,.mov"><small id="ainfo"></small>
-<a class="save" id="originalCopy" download hidden>仅改文件哈希 · 无损另存</a></section>
+<main><header><h1><i class="logo" aria-hidden="true"></i>AB 视频编辑器</h1><small>V2.8.42</small></header>
+<section class="stack"><h2><label for="a" style="font:inherit;color:inherit">A · 主视频</label></h2><input id="a" type="file" accept="video/*,.mp4,.mov"><small id="ainfo"></small></section>
 <section id="bPanel" class="stack">
 <div class="bar"><h2>B · RGB 彩色雪花</h2><button id="removeB" hidden>移除</button></div>
 <div class="bar"><select id="genDuration" aria-label="雪花时长"><option value="4">4 秒</option><option value="10">10 秒</option><option value="15">15 秒</option><option value="30">30 秒</option></select><button id="gen">生成雪花视频</button></div>
 <progress id="bProgress" max="1" value="0" hidden></progress><button id="stopB" hidden>停止生成</button>
 <small id="bStatus" role="status"></small>
 <div id="bOutput" class="stack" hidden>
+<small class="flash">AB 混合帧与纯雪花帧交替，快速闪动。建议逐帧查看。</small>
 <video id="rgbPlayer" controls muted playsinline preload="metadata"></video>
 <a class="save" id="bDownload" download>下载 B 视频</a>
-<div class="row"><label for="compareAlpha">B 不透明度</label><output id="compareAlphaValue">2.00%</output></div>
+<div class="row"><label for="compareAlpha">混合帧中 B 占比</label><output id="compareAlphaValue">2.00%</output></div>
 <input id="compareAlpha" type="range" min="0" max="10" step="0.01" value="2">
 </div></section>
 <section id="snow" class="stack">
@@ -85,7 +90,8 @@ video,canvas{display:block;width:100%;max-height:42vh;object-fit:contain;backgro
 <label>帧率<select id="fps"><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label></div>
 <select id="quality" aria-label="画质"><option value="fast">极速</option><option value="normal">均衡</option><option value="high">高清</option><option value="master">高保真</option></select>
 <button class="primary" id="export" disabled>导出 MP4</button><progress id="progress" max="1" value="0" hidden></progress><button id="cancel" hidden>停止</button><small id="status" role="status"></small></section>
-<section id="result" class="stack" hidden><video id="output" playsinline controls preload="metadata"></video><small id="resultInfo"></small><button id="share">保存到相册 / 分享</button><div class="grid"><a class="save" id="download" download="AB_V2840.mp4">下载 MP4</a><button id="clear">清除结果</button></div></section>
+<section id="result" class="stack" hidden><small id="flashWarning" class="flash" hidden>成片含快速闪动画面</small><video id="output" playsinline controls preload="metadata"></video><small id="resultInfo"></small>
+<details id="hashDetails" hidden><summary>AB 成片 SHA-256</summary><code id="finalDigest"></code></details><button id="share">保存到相册 / 分享</button><div class="grid"><a class="save" id="download" download="AB_V2842.mp4">下载 MP4</a><button id="clear">清除结果</button></div></section>
 </main><video id="av" class="source" playsinline muted preload="auto"></video>
 
 <script type="module">
@@ -521,67 +527,18 @@ function controls(){
  for(const el of document.querySelectorAll('main input, main button, main select'))el.disabled=busy;
  for(const id of ['export','previewPrev','previewBtn','snowHere','snowMiddle','noiseJump'])$(id).disabled=busy||!af;
  $('previewPanel').hidden=!af;$('compareBase').hidden=false;
- $('originalCopy').hidden=busy||!copyURL;
  $('bOutput').hidden=$('removeB').hidden=$('fullOptions').hidden=!bf;
  $('gen').textContent=bf?'重新生成雪花':'生成雪花视频';
  $('progress').hidden=$('cancel').hidden=!busy||!$('bProgress').hidden;
  $('stopB').disabled=$('cancel').disabled=false;
 }
 function stopPreview(){A.pause();$('rgbPlayer').pause();$('output').pause();}
-// A random 128-bit value in an ISO BMFF free-space box identifies this copy.
-// No timestamp, device ID, tracking data or sidecar. Media offsets stay intact.
-function newCopy(source,ext='mp4'){
- const box=new Uint8Array(24);
- box.set([0,0,0,24,102,114,101,101]);
- const random=crypto.getRandomValues(box.subarray(8));
- const suffix=Array.from(random.slice(0,6),v=>v.toString(16).padStart(2,'0')).join('');
- return new File([source,box],'AB_2840_'+suffix+'.'+ext,{type:ext==='mov'?'video/quicktime':'video/mp4'});
-}
-let copyURL='';
-function clearCopy(){
- if(copyURL)URL.revokeObjectURL(copyURL);
- copyURL='';const link=$('originalCopy');
- link.hidden=true;link.removeAttribute('href');link.removeAttribute('download');
-}
-// Offer direct lossless copies only for MP4/MOV with explicitly bounded boxes.
-// Skip open-ended media data instead of extending a sample or an unknown box.
-async function prepareCopy(file,turn){
- const ext=file.name.split('.').pop().toLowerCase();
- if(!['mp4','mov'].includes(ext))return;
- let offset=0,moov=false,mdat=false;
- for(let n=0;n<2048&&offset<file.size;n++){
-  const view=new DataView(await file.slice(offset,offset+16).arrayBuffer());
-  if(turn!==loadA||view.byteLength<8)return;
-  const type=view.getUint32(4);
-  if(n===0&&type!==0x66747970)return;
-  if(type===0x6d6f6f76)moov=true;
-  if(type===0x6d646174)mdat=true;
-  let len=view.getUint32(0);
-  if(len===1){
-   if(view.byteLength<16||view.getUint32(8)!==0)return;
-   len=view.getUint32(12);if(len<16)return;
-  }
-  if(len<8||offset+len>file.size)return;
-  offset+=len;
- }
- if(offset!==file.size||!moov||!mdat||turn!==loadA)return;
- const makeLink=()=>{
-  if(turn!==loadA)return;
-  const link=$('originalCopy'),copy=newCopy(file,ext);
-  const old=copyURL;
-  copyURL=URL.createObjectURL(copy);
-  if(old)setTimeout(()=>URL.revokeObjectURL(old),30000);
-  link.href=copyURL;link.download=copy.name;link.hidden=busy;
-  link.onclick=makeLink;
- };
- makeLink();
-}
 async function setA(f){
- const turn=++loadA;clearCopy();clearResult();compareBase=false;stopPreview();af=null;controls();status('');$('ainfo').textContent='';
+ const turn=++loadA;clearResult();compareBase=false;stopPreview();af=null;controls();status('');$('ainfo').textContent='';
  if(au)URL.revokeObjectURL(au);au='';A.removeAttribute('src');A.load();
  try{
   if(!f)return;
-  valid(f);prepareCopy(f,turn).catch(e=>log(e.message));
+  valid(f);
   au=URL.createObjectURL(f);await mediaReady(A,au);
   if(turn!==loadA)return;
   if(!Number.isFinite(A.duration)||A.duration<=0)throw Error('视频时长无效');
@@ -787,15 +744,20 @@ $('gen').onclick=async()=>{
 };
 $('stopB').onclick=()=>$('cancel').click();
 $('removeB').onclick=()=>{clearB();refreshSnow()};
+// n is zero-based. Output frames 1,3,5... mix A and B. Frames 2,4,6... use B alone.
+function pureB(n){return !!bData && n%2===1}
+function mixWeight(){return clamp(Number($('compareAlpha').value),0,10)/100}
 function bFrame(c,w,h,n){
- const alpha=Number($('compareAlpha').value)/100;
- if(!bData||!(n%2)||alpha<=0)return;
+ if(!bData)return;
+ const only=pureB(n),alpha=only?1:mixWeight();
+ if(!alpha)return;
  const {w:bw,h:bh,tiles,seconds}=bData,frames=seconds*30;
  const k=Math.min(frames-1,Math.floor(n*frames/(A.duration*Number($('fps').value)))),j=k%509;
  const x=k*193%509,y=(j*j*71+j*337+Math.floor(k/509))%503;
  const cover=$('fullFit').value==='cover',s=(cover?Math.max:Math.min)(w/bw,h/bh),dw=bw*s,dh=bh*s;
  c.save();c.globalAlpha=alpha;c.imageSmoothingEnabled=false;
- if(!cover){
+ if(only){c.fillStyle='#000';c.fillRect(0,0,w,h)}
+ else if(!cover){
   c.fillStyle='#000';
   if(dw<w){c.fillRect(0,0,(w-dw)/2,h);c.fillRect((w+dw)/2,0,(w-dw)/2,h)}
   if(dh<h){c.fillRect(0,0,w,(h-dh)/2);c.fillRect(0,(h+dh)/2,w,(h-dh)/2)}
@@ -822,13 +784,17 @@ function paintSource(g,source,w,h,rect,isSample){
 function draw(n){
  if(!af)return;
  if(!Number.isInteger(n))n=compareFrameAt(A.currentTime);
- const {width:w,height:h}=canvas;paintSource(ctx,A,w,h,framing(w,h,compareBase?'keep':$('framing').value),false);
+ const {width:w,height:h}=canvas,only=!compareBase&&pureB(n);
+ if(!only)paintSource(ctx,A,w,h,framing(w,h,compareBase?'keep':$('framing').value),false);
  if(!compareBase)bFrame(ctx,w,h,n);
- if(!compareBase)applyGrade(w,h);let fx=null;try{fx=noiseSettings()}catch{}
- if(!compareBase&&fx&&n>=fx.first&&n<=fx.last)snowDraw(ctx,w,h,n-fx.first,fx.grid,fx.mix);
- if(!compareBase)drawCaption(ctx,w,h,$('caption').value.trim());
+ if(!compareBase&&!only){
+  applyGrade(w,h);let fx=null;try{fx=noiseSettings()}catch{}
+  if(fx&&n>=fx.first&&n<=fx.last)snowDraw(ctx,w,h,n-fx.first,fx.grid,fx.mix);
+  drawCaption(ctx,w,h,$('caption').value.trim());
+ }
  $('compareBase').textContent=compareBase?'返回融合':'查看底图';$('compareBase').setAttribute('aria-pressed',String(compareBase));
- $('frameInfo').textContent='第 '+(n+1)+' 帧';
+ const kind=compareBase?'底图 A':only?'纯 B':bData&&mixWeight()>0?'AB 混合':'A';
+ $('frameInfo').textContent='第 '+(n+1)+' 帧 · '+kind;
 }
 async function showFrame(n){
  if(!af||busy)return;
@@ -926,12 +892,15 @@ async function fastExport(){
    let n=0;
    for await(const sample of samples.samplesAtTimestamps(times())){
     if(!sample)throw Error('视频帧缺失');
-    try{alive();paintSource(g,sample,w,h,rect,true)}finally{sample.close()}
+    const only=pureB(n);
+    try{alive();if(!only)paintSource(g,sample,w,h,rect,true)}finally{sample.close()}
     bFrame(g,w,h,n);
-    if(fx&&n>=fx.first&&n<=fx.last)snowDraw(g,w,h,n-fx.first,fx.grid,fx.mix);
-    if(title)drawCaption(g,w,h,title);
+    if(!only){
+     if(fx&&n>=fx.first&&n<=fx.last)snowDraw(g,w,h,n-fx.first,fx.grid,fx.mix);
+     if(title)drawCaption(g,w,h,title);
+    }
     await vs.add(n/fps,1/fps);n++;
-    if(n%4===0)$('progress').value=.98*n/count;
+    if(n%4===0)$('progress').value=.96*n/count;
    }
    vs.close();if(n!==count)throw Error('帧数异常');
   };
@@ -958,7 +927,7 @@ async function softwareExport(){
  const {w,h}=outputSize(),fps=+$('fps').value,d=A.duration,count=Math.max(1,Math.round(d*fps)),fx=noiseSettings();
  const q={fast:['ultrafast','21'],normal:['veryfast','21'],high:['fast','18'],master:['fast','15']}[$('quality').value];
  const ff=await taskEngine(()=>{});
- ff.on('progress',({time})=>{if(Number.isFinite(time))$('progress').value=clamp(time/1e6/d,0,.99)});
+ ff.on('progress',({time})=>{if(Number.isFinite(time))$('progress').value=clamp(.96*time/1e6/d,0,.96)});
  const args=[],filters=[];let idx=0;
  async function addFile(name,bytes,flags=[]){
   assertActive();await ff.writeFile(name,bytes);args.push(...flags,'-i',name);return idx++;
@@ -970,13 +939,16 @@ async function softwareExport(){
  const scale=(dw===A.videoWidth&&dh===A.videoHeight?'':`scale=${dw}:${dh}:flags=bicubic,`)+filter;
  filters.push(`[0:v:0]setpts=PTS-STARTPTS,fps=${fps},${scale}setsar=1,tpad=stop_mode=clone:stop_duration=0.75,trim=end_frame=${count},format=yuv420p[a]`);
  let base='a';
- if(bData&&+$('compareAlpha').value>0){
+ const gf=gradeFilter(grading()),title=$('caption').value.trim();
+ const preserveB=!!(bData&&(gf||fx||title));
+ if(bData){
   const bi=await raw('b.rgb',bData.data.slice(),832);
   filters.push(bFilter(bi,w,h,fps,d,count));
-  const opacity=(1-Number($('compareAlpha').value)/100).toFixed(4);
-  filters.push(`[a][b]blend=all_mode=normal:all_opacity=${opacity}:enable='mod(n,2)':shortest=1[ab]`);base='ab';
+  if(preserveB)filters.push('[b]split=2[primary][untouched]');
+  // A disabled blend passes through the first input, so make B the first input.
+  const weight=mixWeight().toFixed(4);
+  filters.push(`[${preserveB?'primary':'b'}][a]blend=all_mode=normal:all_opacity=${weight}:enable='not(mod(n,2))':shortest=1[ab]`);base='ab';
  }
- const gf=gradeFilter(grading());
  if(gf){filters.push(`[${base}]${gf},format=yuv420p[graded]`);base='graded'}
  if(fx){
   const ni=await raw('snow.rgb',atlasBytes(),1152);
@@ -986,12 +958,16 @@ async function softwareExport(){
   const lo=(fx.first-.5)/fps,hi=(fx.last+.5)/fps;
   filters.push(`[${base}][snow]blend=all_mode=normal:all_opacity=${(1-fx.mix/100).toFixed(4)}:enable='between(t,${lo},${hi})'[mix]`);base='mix';
  }
- const title=$('caption').value.trim();
  if(title){
   const c=document.createElement('canvas');c.width=w;c.height=h;drawCaption(c.getContext('2d'),w,h,title);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
   const ci=await addFile('caption.png',new Uint8Array(await blob.arrayBuffer()));
   filters.push(`[${base}][${ci}:v]overlay=0:0:eof_action=repeat:repeatlast=1[sub]`);base='sub';
+ }
+ if(preserveB){
+  // Prevent grading, optional noise and captions from contaminating B-only frames.
+  filters.push(`[${base}][untouched]blend=all_mode=normal:all_opacity=0:enable='mod(n,2)':shortest=1[sequence]`);
+  base='sequence';
  }
  args.push('-filter_complex_threads','1','-filter_complex',filters.join(';'),'-map','['+base+']');
  if($('sound').value==='mute')args.push('-an');
@@ -1014,7 +990,95 @@ function atlasBytes(){
  for(let n=0;n<bytes.length;){s^=s<<13;s^=s>>>17;s^=s<<5;bytes[n++]=s;bytes[n++]=s>>>8;bytes[n++]=s>>>16}
  return bytes;
 }
+/*! @noble/hashes 1.8.0
+The MIT License (MIT)
+
+Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.*/
+var ExportHash=(()=>{var m=Object.defineProperty;var G=Object.getOwnPropertyDescriptor;var V=Object.getOwnPropertyNames;var T=Object.prototype.hasOwnProperty;var k=(e,t)=>{for(var s in t)m(e,s,{get:t[s],enumerable:!0})},O=(e,t,s,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let r of V(t))!T.call(e,r)&&r!==s&&m(e,r,{get:()=>t[r],enumerable:!(n=G(t,r))||n.enumerable});return e};var W=e=>O(m({},"__esModule",{value:!0}),e);var R={};k(R,{sha256:()=>I});function M(e){return e instanceof Uint8Array||ArrayBuffer.isView(e)&&e.constructor.name==="Uint8Array"}function A(e,...t){if(!M(e))throw new Error("Uint8Array expected");if(t.length>0&&!t.includes(e.length))throw new Error("Uint8Array expected of length "+t+", got length="+e.length)}function L(e,t=!0){if(e.destroyed)throw new Error("Hash instance has been destroyed");if(t&&e.finished)throw new Error("Hash#digest() has already been called")}function C(e,t){A(e);let s=t.outputLen;if(e.length<s)throw new Error("digestInto() expects output buffer of length at least "+s)}function g(...e){for(let t=0;t<e.length;t++)e[t].fill(0)}function w(e){return new DataView(e.buffer,e.byteOffset,e.byteLength)}function a(e,t){return e<<32-t|e>>>t}function j(e){if(typeof e!="string")throw new Error("string expected");return new Uint8Array(new TextEncoder().encode(e))}function E(e){return typeof e=="string"&&(e=j(e)),A(e),e}var y=class{};function _(e){let t=n=>e().update(E(n)).digest(),s=e();return t.outputLen=s.outputLen,t.blockLen=s.blockLen,t.create=()=>e(),t}function K(e,t,s,n){if(typeof e.setBigUint64=="function")return e.setBigUint64(t,s,n);let r=BigInt(32),f=BigInt(4294967295),o=Number(s>>r&f),i=Number(s&f),h=n?4:0,x=n?0:4;e.setUint32(t+h,o,n),e.setUint32(t+x,i,n)}function D(e,t,s){return e&t^~e&s}function F(e,t,s){return e&t^e&s^t&s}var H=class extends y{constructor(t,s,n,r){super(),this.finished=!1,this.length=0,this.pos=0,this.destroyed=!1,this.blockLen=t,this.outputLen=s,this.padOffset=n,this.isLE=r,this.buffer=new Uint8Array(t),this.view=w(this.buffer)}update(t){L(this),t=E(t),A(t);let{view:s,buffer:n,blockLen:r}=this,f=t.length;for(let o=0;o<f;){let i=Math.min(r-this.pos,f-o);if(i===r){let h=w(t);for(;r<=f-o;o+=r)this.process(h,o);continue}n.set(t.subarray(o,o+i),this.pos),this.pos+=i,o+=i,this.pos===r&&(this.process(s,0),this.pos=0)}return this.length+=t.length,this.roundClean(),this}digestInto(t){L(this),C(t,this),this.finished=!0;let{buffer:s,view:n,blockLen:r,isLE:f}=this,{pos:o}=this;s[o++]=128,g(this.buffer.subarray(o)),this.padOffset>r-o&&(this.process(n,0),o=0);for(let c=o;c<r;c++)s[c]=0;K(n,r-8,BigInt(this.length*8),f),this.process(n,0);let i=w(t),h=this.outputLen;if(h%4)throw new Error("_sha2: outputLen should be aligned to 32bit");let x=h/4,b=this.get();if(x>b.length)throw new Error("_sha2: outputLen bigger than state");for(let c=0;c<x;c++)i.setUint32(4*c,b[c],f)}digest(){let{buffer:t,outputLen:s}=this;this.digestInto(t);let n=t.slice(0,s);return this.destroy(),n}_cloneInto(t){t||(t=new this.constructor),t.set(...this.get());let{blockLen:s,buffer:n,length:r,finished:f,destroyed:o,pos:i}=this;return t.destroyed=o,t.finished=f,t.length=r,t.pos=i,r%s&&t.buffer.set(n),t}clone(){return this._cloneInto()}},d=Uint32Array.from([1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225]);var N=Uint32Array.from([1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298]),u=new Uint32Array(64),U=class extends H{constructor(t=32){super(64,t,8,!1),this.A=d[0]|0,this.B=d[1]|0,this.C=d[2]|0,this.D=d[3]|0,this.E=d[4]|0,this.F=d[5]|0,this.G=d[6]|0,this.H=d[7]|0}get(){let{A:t,B:s,C:n,D:r,E:f,F:o,G:i,H:h}=this;return[t,s,n,r,f,o,i,h]}set(t,s,n,r,f,o,i,h){this.A=t|0,this.B=s|0,this.C=n|0,this.D=r|0,this.E=f|0,this.F=o|0,this.G=i|0,this.H=h|0}process(t,s){for(let c=0;c<16;c++,s+=4)u[c]=t.getUint32(s,!1);for(let c=16;c<64;c++){let p=u[c-15],l=u[c-2],S=a(p,7)^a(p,18)^p>>>3,B=a(l,17)^a(l,19)^l>>>10;u[c]=B+u[c-7]+S+u[c-16]|0}let{A:n,B:r,C:f,D:o,E:i,F:h,G:x,H:b}=this;for(let c=0;c<64;c++){let p=a(i,6)^a(i,11)^a(i,25),l=b+p+D(i,h,x)+N[c]+u[c]|0,B=(a(n,2)^a(n,13)^a(n,22))+F(n,r,f)|0;b=x,x=h,h=i,i=o+l|0,o=f,f=r,r=n,n=l+B|0}n=n+this.A|0,r=r+this.B|0,f=f+this.C|0,o=o+this.D|0,i=i+this.E|0,h=h+this.F|0,x=x+this.G|0,b=b+this.H|0,this.set(n,r,f,o,i,h,x,b)}roundClean(){g(u)}destroy(){this.set(0,0,0,0,0,0,0,0),g(this.buffer)}};var I=_(()=>new U);return W(R);})();
+/*! Bundled license information:
+
+@noble/hashes/esm/utils.js:
+  (*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) *)
+*/
+// Only finalized, bounded MP4s from the two encoders reach this stage.
+// ISO BMFF UUID box containing an XMP instance identifier for this export.
+// Appending it leaves the original mdat ranges and chunk offsets unchanged.
+function exportInstance(){
+ const bytes=crypto.getRandomValues(new Uint8Array(16));
+ bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+ const id=hexOf(bytes).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,'$1-$2-$3-$4-$5');
+ const xml='<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/" xmpMM:InstanceID="xmp.iid:'+id+'"/></rdf:RDF></x:xmpmeta>';
+ const payload=new TextEncoder().encode(xml);
+ const box=new Uint8Array(24+payload.length);
+ new DataView(box.buffer).setUint32(0,box.length);
+ box.set([0x75,0x75,0x69,0x64,0xbe,0x7a,0xcf,0xcb,0x97,0xa9,0x42,0xe8,0x9c,0x71,0x99,0x94,0x91,0xe3,0xaf,0xac],4);
+ box.set(payload,24);return box;
+}
+function hexOf(bytes){return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('')}
+async function finalSHA256(file){
+ // Incremental hashing avoids a second full-size array on phones.
+ const hash=ExportHash.sha256.create(),step=MiB;
+ try{
+  for(let pos=0;pos<file.size;pos+=step){
+   assertActive();
+   const bytes=new Uint8Array(await file.slice(pos,pos+step).arrayBuffer());
+   assertActive();hash.update(bytes);
+   $('progress').value=.96+.04*Math.min(1,(pos+step)/file.size);
+  }
+  return hexOf(hash.digest());
+ }finally{hash.destroy()}
+}
+const exportKey='ab.lastMergedExport.v1';
+let lastMerged='';
+function priorExport(){try{return localStorage.getItem(exportKey)}catch{return null}}
+async function finishExport(encoded,merged){
+ assertActive();
+ if(!merged)return {file:new File([encoded],'A_V2842.mp4',{type:'video/mp4'}),sha:''};
+ status('正在封装 AB 成片…');$('progress').value=.96;
+ for(let attempt=0;attempt<3;attempt++){
+  const finalMP4=new Blob([encoded,exportInstance()],{type:'video/mp4'});
+  const sha=await finalSHA256(finalMP4);
+  assertActive();
+  if(sha===lastMerged||sha===priorExport())continue;
+  // File name is external to the MP4. Never embed the final hash in its own input.
+  const file=new File([finalMP4],'AB_2842_'+sha.slice(0,12)+'.mp4',{type:'video/mp4'});
+  return {file,sha};
+ }
+ throw Error('未能生成新的成片标识，请重新导出');
+}
+function publishResult(result){
+ out=result.file;
+ outURL=URL.createObjectURL(out);$('output').src=outURL;
+ $('download').href=outURL;$('download').download=out.name;
+ $('flashWarning').hidden=!result.sha;
+ $('finalDigest').textContent=result.sha;$('hashDetails').hidden=!result.sha;
+ if(result.sha){
+  lastMerged=result.sha;
+  try{localStorage.setItem(exportKey,lastMerged)}catch{}
+ }
+}
+
 function clearResult(){
+ $('hashDetails').open=false;$('hashDetails').hidden=true;$('finalDigest').textContent='';
+ $('download').removeAttribute('download');
  if(outURL)URL.revokeObjectURL(outURL);outURL='';out=null;
  $('output').removeAttribute('src');$('output').load();$('download').removeAttribute('href');$('result').hidden=true;
 }
@@ -1023,15 +1087,17 @@ $('export').onclick=async()=>{
  compareBase=false;draw();clearResult();beginAdvanced();const start=performance.now();
  try{
   noiseSettings();status('导出中…');
+  const merged=!!bData&&(mixWeight()>0||Math.round(A.duration*Number($('fps').value))>=2);
+  let encoded;
   const originalAudio=$('sound').value==='mute'||(!$('voice').files[0]&&+$('volume').value===100&&+$('fade').value===0);
   if($('quality').value==='fast'&&window.VideoDecoder&&window.VideoEncoder&&originalAudio&&$('grade').value==='off'){
-   try{out=await fastExport()}catch(e){assertActive();log(e.message);$('progress').value=0}
+   try{encoded=await fastExport()}catch(e){assertActive();log(e.message);$('progress').value=0}
   }
-  if(!out){assertActive();status('软件编码中…');out=await softwareExport()}
-  assertActive();out=newCopy(out);$('download').download=out.name;
-  outURL=URL.createObjectURL(out);$('output').src=outURL;$('download').href=outURL;
+  if(!encoded){assertActive();status('软件编码中…');encoded=await softwareExport()}
+  const result=await finishExport(encoded,merged);
+  assertActive();publishResult(result);$('progress').value=1;
   $('resultInfo').textContent=outputSize().w+' × '+outputSize().h+' · '+size(out.size)+' · '+((performance.now()-start)/1000).toFixed(1)+' 秒';
-  $('result').hidden=false;status('已导出');
+  $('result').hidden=false;status(result.sha?'AB 成片已导出':'已导出');
  }catch(e){clearResult();status(aborted?'已停止':e.message)}
  finally{endAdvanced()}
 };
